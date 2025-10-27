@@ -1,0 +1,55 @@
+#!/bin/bash
+
+zone_file="zonefile"
+domain="novellea.online"
+ip=1.1.1.1
+main_conf="/etc/named.conf"
+backup_conf="/root/named_backup"
+zone_path="/var/named"
+
+
+yum install bind bind-utils  -y
+
+cp -p $main_conf $backup_conf
+
+systemctl enable --now named.service
+
+cat > $main_conf <<EOL
+options {
+
+       directory "/var/named";
+       recursion no;
+};
+
+zone "$domain" IN {
+        type master;
+        file "$zone_file";
+};
+EOL
+
+cat >$zone_path/$zone_file<<EOL
+
+@   IN  SOA  @ rname.invalid. (
+                2025082601        ; Serial
+                1H       ; Refresh
+                1M       ; Retry
+                60M      ; Expire
+                3H )     ; Minimum TTL
+
+@       IN      NS      ns1.$domain.
+@       IN      NS      ns2.$domain.
+@       IN      A       $ip
+ns1     IN      A       $ip
+ns2     IN      A       $ip
+www     IN      CNAME   $domain.
+EOL
+
+chown named:named $zone_path/$zone_file
+chmod 640 $zone_path/$zone_file
+
+echo "Restarting named.service service..."
+if systemctl restart named.service; then
+    echo "named.service restarted successfully."
+else
+    echo " Failed to restart named.service. Check logs with: journalctl -xeu named.service"
+fi
